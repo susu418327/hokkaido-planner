@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+   <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial- scale=1.0">
+<title>北海道極簡旅遊 App</title>
+<!-- 引入 Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script> <!-- 引入 Vue 3 -->
+<script
+src="https://unpkg.com/vue@3/dist/vue.global.js"></script> <!-- 引入 Lucide Icons -->
+<script src="https://unpkg.com/lucide@latest"></script> <!-- 引入 Google Fonts - Noto Sans TC -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wg ht@300;400;700&display=swap" rel="stylesheet">
+<style>
+/* 日式極簡與冰雪風格配色 */
+:root {
+--color-primary: #90AFC5; /* 霧霾藍 - 主色調 */ --color-secondary: #B0E0E6; /* 淡水藍 - 輔助色 */ --color-background: #F4F8FB; /* 雪白 - 背景 */ --color-text: #334155; /* 深灰藍 - 文字 */ --color-accent: #00BFFF; /* 亮藍 - 強調 */ --color-safe: #34D399; /* 安全綠 */ --color-warning: #F59E0B; /* 警告黃 */
+} body {
+font-family: 'Noto Sans TC', sans-serif; background-color: var(--color-background); color: var(--color-text);
+}
+/* 隱藏原生滾動條，保持 App 般體驗 */ .app-container::-webkit-scrollbar {
+           display: none;
+       }
+
+.app-container {
+    -ms-overflow-style: none; /* IE and Edge */
+    scrollbar-width: none; /* Firefox */
+}
+/* 自定義卡片樣式 */ .card {
+    background-color: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    transition: all 0.2s;
+}
+/* 浮動按鈕 */ .fab {
+position: fixed;
+bottom: 80px; /* 位於底部導航欄上方 */ right: 20px;
+z-index: 30;
+transition: transform 0.2s;
+}
+.fab:active {
+    transform: scale(0.95);
+}
+/* 日期選單橫向滾動 */ .date-scroll {
+    white-space: nowrap;
+    overflow-x: scroll;
+}
+.date-scroll::-webkit-scrollbar {
+    display: none;
+}
+.date-item {
+    display: inline-block;
+    transition: all 0.2s;
+}
+/* Tab 過渡動畫 */
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+       .fade-enter-from, .fade-leave-to {
+         opacity: 0;
+} </style>
+</head>
+<body class="min-h-screen">
+<div id="app" class="max-w-xl mx-auto app-container min-h- screen relative">
+       <!-- Loading Spinner -->
+<div v-if="loading" class="fixed inset-0 bg-white/80 flex items-center justify-center z-50">
+<div class="text-xl font-semibold text-gray-600 flex items-center">
+<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-gray-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962
+7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path> </svg>
+載入中... </div>
+</div>
+<!-- 1. 頁首 Banner (250px 高度) -->
+<header class="h-[250px] relative overflow-hidden card
+rounded-b-xl rounded-t-none shadow-lg">
+<!-- 請替換 src 圖片連結為您提供的 1920x400 橫幅圖片 --> <img
+src="https://placehold.co/1920x400/90AFC5/ffffff ?text=HOKKAIDO+TRAVEL+PLANNER"
+alt="北海道冰雪風景橫幅"
+class="w-full h-full object-cover object-center" loading="lazy" onerror="this.onerror=null;this.src='https://pla
+
+cehold.co/1920x400/B0E0E6/000?text=北海道'" >
+<div class="absolute inset-0 bg-black/30 flex items-
+end p-6">
+tracking-wider">
+</span>
+5"></i>
+       <i :data-lucide="tab.icon" class="w-5 h-
+    </button>
+</nav>
+<h1 class="text-3xl font-bold text-white
+❄ 冰雪之旅
+ </h1> </div>
+北海道 <span class="font-light">
+<!-- Tab Navigation (浮動於圖片右下方) -->
+<nav class="absolute bottom-[-20px] right-4 flex
+space-x-2 p-3 card bg-white shadow-xl z-20">
+              <button
+                  v-for="tab in tabs"
+                  :key="tab.id"
+                  @click="currentTab = tab.id"
+                  class="p-2 rounded-full transition-all
+duration-200"
+:class="currentTab === tab.id ? 'bg-[var(-- color-accent)] text-white shadow-md' : 'text-gray-500
+hover:bg-gray-100'"
+              >
+</header>
+<!-- 認証資訊 (App ID & User ID) -->
+<div v-if="isAuthReady" class="px-4 py-2 text-xs bg- gray-100/50 text-gray-500 border-b border-gray-200">
+           <p>App ID: <span class="font-mono text-gray-
+600">{{ appId }}</span></p>
+           <p>User ID: <span class="font-mono text-gray-
+600">{{ userId }}</span></p>
+</div>
+
+<!-- 2. 主要內容區域 -->
+<main class="p-4 pt-8 pb-20">
+<transition name="fade" mode="out-in"> <!-- 每日行程表 Tab -->
+<div v-if="currentTab === 'itinerary'"
+key="itinerary">
+key="info">
+<ItineraryPage
+:itineraries="itineraries" :all-dates="allDates" :initial-itineraries="initialItineraries" :app-db="db"
+:user-id="userId" @add-item="showItineraryModal" @delete-item="deleteItinerary" @update-item="updateItinerary" @set-current-date="currentDate = $event" :current-date="currentDate"
+/> </div>
+<!-- 資訊 Tab -->
+<div v-else-if="currentTab === 'info'"
+    <InfoPage :info-data="staticInfo" />
+</div>
+<!-- 購物清單 Tab -->
+<div v-else-if="currentTab === 'shopping'"
+key="shopping">
+<ShoppingPage
+    :shopping-list="shoppingList"
+    :app-db="db"
+    :user-id="userId"
+    @add-item="showShoppingModal"
+    @toggle-bought="toggleShoppingItem"
+    @delete-item="deleteShoppingItem"
+/>
+
+</div>
+<!-- 花費 Tab -->
+<div v-else-if="currentTab === 'expense'"
+                  <ExpensePage
+                      :expenses="expenses"
+                      @add-expense="showExpenseModal"
+                      @delete-expense="deleteExpense"
+/> </div>
+           </transition>
+       </main>
+<!-- 3. 底部操作欄 (模擬 App) -->
+<footer class="fixed bottom-0 left-0 right-0 max-w-xl mx-auto bg-white border-t border-gray-200 shadow-2xl p-2 rounded-t-xl z-20">
+<nav class="flex justify-around">
+<!-- 底部按鈕僅用於視覺效果，實際切換邏輯在 Banner 下方
+的浮動 Tab 中 --> <div
+                  v-for="tab in tabs"
+                  :key="tab.id"
+                  class="p-3 flex flex-col items-center
+justify-center transition-colors duration-200 cursor-pointer" :class="currentTab === tab.id ? 'text-[var(-
+-color-accent)] font-bold' : 'text-gray-400'" @click="currentTab = tab.id"
+              >
+                  <i :data-lucide="tab.icon" class="w-6 h-
+6"></i>
+                  <span class="text-xs mt-
+1">{{ tab.name }}</span>
+              </div>
+           </nav>
+</footer>
+key="expense">
+
+       <!-- Modal for Add/Edit Itinerary -->
+       <ItineraryModal
+:show="modals.itinerary.show" :is-edit="modals.itinerary.isEdit" :item-to-edit="modals.itinerary.item" :current-date="currentDate" @close="closeModal('itinerary')" @save="handleSaveItinerary"
+/>
+       <!-- Modal for Add Expense -->
+       <ExpenseModal
+           :show="modals.expense.show"
+           @close="closeModal('expense')"
+           @save="handleSaveExpense"
+/>
+       <!-- Modal for Add Shopping Item -->
+       <ShoppingModal
+           :show="modals.shopping.show"
+           @close="closeModal('shopping')"
+           @save="handleSaveShoppingItem"
+/>
+<!-- Modal For Confirms --> <ConfirmModal v-if="modals.confirm.show"
+:message="modals.confirm.message" @confirm="modals.confirm.resolve(true)" @cancel="modals.confirm.reject(false)"
+/> </div>
+    <!-- Firebase Imports and Logic -->
+   <script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+       import { getAuth, signInAnonymously,
+
+signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"; import { getFirestore, doc, addDoc, setDoc, deleteDoc,
+onSnapshot, collection, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase- firestore.js";
+// 設定 Firebase 全域變數
+const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+       const appId = typeof __app_id !== 'undefined' ?
+__app_id : 'default-app-id';
+const initialAuthToken = typeof
+__initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+setLogLevel('debug'); // 設置 Firebase 日誌級別
+       // --- Utility Functions ---
+// 將日期字串格式化為 'YYYY-MM-DD' const formatDateKey = (date) => {
+'0');
+const d = new Date(date);
+const month = String(d.getMonth() + 1).padStart(2,
+const day = String(d.getDate()).padStart(2, '0');
+return `${d.getFullYear()}-${month}-${day}`; };
+// 計算兩個日期之間的日期列表
+const getDatesInRange = (startDate, endDate) => {
+    const dateList = [];
+    let currentDate = new Date(startDate);
+    const end = new Date(endDate);
+    while (currentDate <= end) {
+       dateList.push({
+           fullDate: formatDateKey(currentDate),
+
+dayOfWeek: currentDate.toLocaleDateString('en-US', { weekday: 'short' }),
+                  date: currentDate.getDate()
+              });
+currentDate.setDate(currentDate.getDate() + 1); }
+           return dateList;
+       };
+// --- Static Data (使用者提供的資料) --- const staticInfo = {
+exchangeRate: 4.8, // JPY/TWD 模擬匯率 emergency: [
+{ type: '警察', number: '110', note: '緊急事件' }, { type: '救護車/消防', number: '119', note: '緊急醫
+療/火警' }, ],
+rentalCar: '本次行程無租車資訊，如有需要，可自行填入。', flights: {
+to: {
+airline: '某航空公司', flightNo: 'CI130 (模
+擬)', from: 'TPE', to: 'CTS',
+depTime: '06:20', arrTime: '10:55',
+duration: '3h 35m', baggage: '25 公斤' },
+from: {
+airline: '某航空公司', flightNo: 'CI131 (模
+擬)', from: 'CTS', to: 'TPE',
+depTime: '11:55', arrTime: '15:35',
+duration: '3h 40m', baggage: '25 公斤' }
+}, hotels: [
+{ name: 'Hotel Enoe Hakodate', dates: '1/3 - 1/4', phone: '+81-138-23-xxxx', address: '北海道函館市若松町 29- 18', googleMap: 'https://maps.app.goo.gl/xxxx' },
+{ name: '札幌站南口 JR 酒店', dates: '1/5 - 1/9', phone: '+81-11-251-xxxx', address: '北海道札幌市中央區北 4 條西 1 丁
+
+目 2 番地', googleMap: 'https://maps.app.goo.gl/yyyy' }, ]
+};
+// 初始行程數據 (用於第一次載入時填充行程表) const initialItineraries = [
+// 1/3 (六) 函館行程
+{ id: 'f1', fullDate: '2024-01-03', day: 1, time:
+'06:20-10:55', location: 'TPE-CTS 航班', category: '航班', details: '加購 25 公斤行李', admission: '', operatingHours: '', isFlight: true },
+{ id: 'i1', fullDate: '2024-01-03', day: 1, time: '18:00', location: '函館百萬夜景', category: '景點', details: '搭 乘纜車上山', admission: '¥1800', operatingHours: '10:00-
+22:00' },
+// 1/4 (日) 函館行程
+{ id: 'i2', fullDate: '2024-01-04', day: 2, time:
+'08:00', location: '函館朝市場', category: '美食', details: '必吃 海鮮丼飯', admission: '免費', operatingHours: '05:00-14:00' }, { id: 'i3', fullDate: '2024-01-04', day: 2, time:
+'10:00', location: '金森紅磚倉庫', category: '購物', details: '函 館音樂盒堂', admission: '免費', operatingHours: '09:30-19:00' },
+{ id: 'i4', fullDate: '2024-01-04', day: 2, time: '13:00', location: '八幡坂', category: '景點', details: '經典拍照 點', admission: '免費', operatingHours: '' },
+{ id: 'i5', fullDate: '2024-01-04', day: 2, time: '15:00', location: '五陵郭塔', category: '景點', details: '欣賞星 形要塞全景', admission: '¥1000', operatingHours: '09:00-
+18:00' },
+// 1/5 (一) 札幌行程
+{ id: 'i6', fullDate: '2024-01-05', day: 3, time:
+'11:00', location: '貍小路商店街', category: '購物', details: 'KOBUSHIYA 札幌店買伴手禮', admission: '免費', operatingHours: '10:00-22:00' },
+{ id: 'i7', fullDate: '2024-01-05', day: 3, time: '14:00', location: '北海道神宮', category: '景點', details: '祈福 參拜', admission: '免費', operatingHours: '07:00-16:00' },
+           { id: 'i8', fullDate: '2024-01-05', day: 3, time:
+
+'16:00', location: '大通公園', category: '景點', details: '札幌電 視塔拍照', admission: '免費', operatingHours: '' },
+{ id: 'i9', fullDate: '2024-01-05', day: 3, time: '17:30', location: '北海道大學', category: '景點', details: '散步 感受校園氛圍', admission: '免費', operatingHours: '' },
+{ id: 'i10', fullDate: '2024-01-05', day: 3, time: '19:00', location: '大丸百貨', category: '購物', details: '8 樓退 稅櫃台，找 snow cheese', admission: '免費', operatingHours: '10:00-20:00' },
+{ id: 'i11', fullDate: '2024-01-05', day: 3, time: '21:00', location: '札幌車站', category: '其他', details: '回飯店 ', admission: '免費', operatingHours: '' },
+// 1/6 (二) - 1/7 (三)
+{ id: 'i12', fullDate: '2024-01-06', day: 4, time: ' 全日', location: '手稻滑雪場', category: '景點', details: '全日滑雪 ', admission: '¥5000', operatingHours: '09:00-17:00' },
+{ id: 'i13', fullDate: '2024-01-07', day: 5, time: ' 全日', location: '手稻滑雪場', category: '景點', details: '全日滑雪 ', admission: '¥5000', operatingHours: '09:00-17:00' },
+// 1/8 (四)
+{ id: 'i14', fullDate: '2024-01-08', day: 6, time: ' 全日', location: '富良野精靈台一日遊', category: '景點', details: ' 夢幻木屋區', admission: '免費', operatingHours: '' },
+// 1/9 (五)
+{ id: 'i15', fullDate: '2024-01-09', day: 7, time: ' 全日', location: '小樽一日遊', category: '景點', details: '運河、玻 璃工房、壽司', admission: '免費', operatingHours: '' },
+// 1/10 (六)
+{ id: 'f2', fullDate: '2024-01-10', day: 8, time: '11:55-15:35', location: 'CTS-TPE 航班', category: '航班', details: '快樂歸國', admission: '', operatingHours: '', isFlight: true },
+       ];
+       // --- Vue Components ---
+// 彈出確認視窗
+const ConfirmModal = {
+
+           props: ['message'],
+           template: `
+              <div class="fixed inset-0 bg-black/40 z-50 flex
+items-center justify-center p-4">
+                  <div class="bg-white p-6 rounded-xl shadow-
+2xl w-full max-w-sm">
+red-500">確認操作</h3>
+<h3 class="text-xl font-bold mb-4 text-
+<p class="mb-6">{{ message }}</p>
+<div class="flex justify-end space-x-3">
+<button @click="$emit('cancel')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg
+hover:bg-gray-300 transition-colors">取消</button>
+<button @click="$emit('confirm')"
+class="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg- red-600 transition-colors">確認</button>
+                      </div>
+                  </div>
+</div> `
+};
+// 行程卡片
+const ItineraryCard = {
+           props: ['item', 'prevItem', 'prevHotel'],
+           template: `
+<div @click="goToMap" class="card p-4 mb-4 border-l-4 cursor-pointer hover:shadow-lg transition-
+shadow" :class="cardClass">
+<!-- 交通資訊 (第一個行程從前一晚住宿出發) -->
+<div v-if="!item.isFlight" class="mb-3 p-2 bg-gray-50 rounded-lg border border-gray-100 flex items-center
+text-sm text-gray-600">
+                      <i :data-lucide="transportIcon" class="w-
+4 h-4 mr-2 text-gray-500"></i>
+                      <span class="font-
+semibold">{{ transportTime }}</span>
+
+                      <span class="ml-auto text-xs text-gray-
+400"> ({{ startPoint }})</span>
+start">
+</div>
+<div class="flex justify-between items-
+<div class="flex-1 min-w-0"> <!-- 航班資訊特殊顯示 --> <div v-if="item.isFlight"
+class="text-center p-4 bg-[var(--color-primary)]/10 rounded- lg">
+<i data-lucide="plane" class="w-6 h-6 mx-auto mb-2 text-[var(--color-primary)]"></i>
+<p class="text-xl font-bold text- [var(--color-text)]">{{ item.location }}</p>
+                             <p class="text-sm text-gray-
+600">{{ item.time }} | {{ item.details }}</p>
+</div>
+<!-- 一般行程卡片 --> <div v-else>
+<p class="text-xs font-light text-gray-500 uppercase">{{ item.category }}</p>
+                             <p class="text-xl font-bold
+truncate">{{ item.location }}</p>
+<p v-if="item.operatingHours" class="text-sm text-gray-600 mt-1 flex items-center">
+<i data-lucide="clock" class="w-3 h-3 mr-1"></i> {{ item.operatingHours }}
+</p>
+<p v-if="item.admission && item.admission !== '免費'" class="text-sm text-red-500 mt-1
+flex items-center">
+<i data-lucide="ticket" class="w-3 h-3 mr-1"></i> 門票: {{ item.admission }}
+</p>
+<p v-if="item.details" class="text-sm italic text-gray-700 mt-2 border-l-2 pl-2
+
+border-gray-200">{{ item.details }}</p>
+                         </div>
+</div>
+<!-- 操作按鈕 -->
+<div class="flex flex-col space-y-1 ml-4"
+v-if="!item.isFlight">
+<button @click.stop="$emit('edit')" class="p-1 text-blue-500 hover:bg-blue-50 rounded-full">
+4 h-4"></i>
+    <i data-lucide="pencil" class="w-
+</button>
+<button @click.stop="$emit('move- up')" class="p-1 text-gray-500 hover:bg-gray-50 rounded-full">
+class="w-4 h-4"></i>
+    <i data-lucide="arrow-up"
+</button>
+<button @click.stop="$emit('move- down')" class="p-1 text-gray-500 hover:bg-gray-50 rounded-
+full">
+class="w-4 h-4"></i>
+       <i data-lucide="arrow-down"
+    </button>
+</div>
+500';
+purple-500';
+500';
+cardClass() {
+    const base = 'border-l-4 ';
+    switch(this.item.category) {
+case '景點': return base + 'border-sky- case '住宿': return base + 'border-
+case '美食': return base + 'border-red- case '購物': return base + 'border-green-
+       </div>
+    </div>
+`,
+computed: {
+
+500';
+-color-primary)]';
+} },
+transportTime() {
+// 模擬交通時間 (步行 10-30m, 開車 5-15m, 大眾運輸
+if (this.item.category === '住宿') return '已
+if (this.item.isFlight) return '已登機';
+                  const time = Math.floor(Math.random() * 20)
+30-60m) 抵達住宿地點';
++ 10;
+case '航班': return base + 'border-[var(- default: return base + 'border-gray-500';
+const type = ['步行', '開車', '大眾運輸 '][Math.floor(Math.random() * 3)];
+return `${type}約 ${time} 分鐘`; },
+              transportIcon() {
+                  if (this.item.isFlight) return 'plane';
+                  const type = ['walk', 'car',
+'train'][Math.floor(Math.random() * 3)];
+                  return type;
+              },
+              startPoint() {
+// 模擬上一個地點
+if (this.prevItem) return
+this.prevItem.location;
+                  if (this.prevHotel) return
+this.prevHotel.name;
+return '前一站';
+} },
+           methods: {
+              goToMap() {
+                  if (this.item.isFlight) return;
+
+const location = this.item.location; window.open(`https://www.google.com/maps/dir /?api=1&destination=${encodeURIComponent(location)}&travelmode
+=driving`, '_blank');
+              }
+           },
+           mounted() {
+              if (window.lucide) {
+                  window.lucide.createIcons();
+} }
+};
+// 行程新增/編輯 Modal const ItineraryModal = {
+           props: ['show', 'isEdit', 'itemToEdit',
+'currentDate'],
+           template: `
+              <div v-if="show" class="fixed inset-0 bg-
+black/50 z-50 flex items-center justify-center p-4">
+<div class="bg-white p-6 rounded-xl shadow-
+2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+<h3 class="text-xl font-bold mb-4 text-
+[var(--color-text)]">{{ isEdit ? '編輯行程' : '新增行程' }}</h3>
+                      <div class="space-y-3">
+                         <input v-model="localItem.location"
+type="text" placeholder="名稱 (e.g., 小樽運河)" class="w-full p-3 border rounded-lg focus:border-[var(--color-primary)] font- bold">
+                         <select v-model="localItem.category"
+class="w-full p-3 border rounded-lg">
+<option disabled value="">請選擇分
+類</option>
+<option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
+</select>
+
+                          <div class="grid grid-cols-2 gap-3">
+                             <input v-model="localItem.time"
+type="text" placeholder="時間 (e.g., 14:30 或 全日)" class="p-3 border rounded-lg">
+<input v- model="localItem.fullDate" type="date" placeholder="日期"
+class="p-3 border rounded-lg">
+                         </div>
+<input v-if="showOptionalFields" v- model="localItem.operatingHours" type="text" placeholder="營業
+時間 (e.g., 10:00-18:00)" class="w-full p-3 border rounded-lg"> <input v-if="localItem.category === '
+景點'" v-model="localItem.admission" type="text" placeholder=" 門票 (e.g., ¥1000 或 免費)" class="w-full p-3 border rounded-lg">
+<textarea v-model="localItem.details" placeholder="特色 & 備註 (e.g., 交通方式、必買物)" class="w-full p-
+3 border rounded-lg h-24"></textarea>
+                      </div>
+                      <div class="flex justify-between items-
+center mt-6">
+<button v-if="isEdit" @click="confirmDelete" class="py-2 px-4 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition-colors">
+<i data-lucide="trash-2" class="w-4 h-4 inline-block mr-1"></i> 刪除
+                          </button>
+                         <div class="flex ml-auto space-x-3">
+<button @click="$emit('close')" class="py-2 px-4 bg-gray-300 text-gray-700 rounded-lg
+hover:bg-gray-400 transition-colors">取消</button>
+<button @click="save" class="py-2
+px-4 bg-[var(--color-primary)] text-white font-semibold rounded-lg hover:bg-opacity-90 transition-opacity">儲存 </button>
+
+                          </div>
+                      </div>
+                  </div>
+              </div>
+`, data() {
+              return {
+                  localItem: {
+                      location: '', time: '', fullDate:
+this.currentDate,
+category: '景點', operatingHours: '', admission: '', details: '',
+航班', '其他']
+day: 1 },
+categories: ['景點', '住宿', '美食', '購物', ' }
+}, watch: {
+              show(newVal) {
+                  if (newVal) {
+                      if (this.isEdit && this.itemToEdit) {
+                         this.localItem =
+{ ...this.itemToEdit };
+                      } else {
+this.currentDate,
+// 新增時，使用當前選擇的日期 this.localItem = {
+    location: '', time: '', fullDate:
+category: '景點', operatingHours: '', admission: '', details: '',
+day: 1 // Vue App 會根據日期計算 day };
+} }
+} },
+computed: {
+
+showOptionalFields() {
+return ['景點', '住宿', '美食', '購物
+'].includes(this.localItem.category); }
+}, methods: {
+              save() {
+                  if (this.localItem.location) {
+                      this.$emit('save', this.localItem);
+                  }
+              },
+              confirmDelete() {
+程嗎?', () => { Item.id);
+if (this.localItem.id) { // 觸發 App 級別的確認機制
+this.$root.confirmAction('確定要刪除這項行
+this.$root.deleteItinerary(this.local
+       this.$emit('close');
+    });
+} }
+           },
+           mounted() {
+              if (window.lucide) {
+                  window.lucide.createIcons();
+} }
+};
+// 行程主頁
+const ItineraryPage = {
+           components: { ItineraryCard },
+props: ['itineraries', 'allDates', 'initialItineraries', 'appDb', 'userId', 'currentDate'],
+           emits: ['set-current-date'],
+           template: `
+<div>
+
+<h2 class="text-2xl font-bold mb-4 border-b pb-2 text-[var(--color-text)]">每日行程表</h2>
+<!-- 日期選單 (橫向滑動) -->
+                  <div class="date-scroll flex space-x-3 mb-6
+p-2 bg-white card shadow-md">
+                      <div v-for="dateItem in
+allDates" :key="dateItem.fullDate"
+@click="selectDate(dateItem.fullDate)
+"
+class="date-item p-3 rounded-xl border border-gray-200 cursor-pointer flex-shrink-0"
+:class="currentDate === dateItem.fullDate ? 'bg-[var(--color-primary)] text-white
+shadow-lg' : 'hover:bg-gray-50'"
+                      >
+<p class="text-xs font-bold text- center" :class="currentDate === dateItem.fullDate ? 'text-
+white' : 'text-gray-500'">{{ dateItem.dayOfWeek }}</p>
+<p class="text-3xl font-extrabold
+text-center mt-[-4px]">{{ dateItem.date }}</p> </div>
+</div>
+<!-- 天氣資訊 (模擬) -->
+<div class="card p-4 mb-6 bg-[var(--color-
+secondary)]/30 border-l-4 border-[var(--color-secondary)]"> <h3 class="font-bold text-lg mb-2">天氣資
+訊 ({{ formattedCurrentDate }})</h3>
+<div class="flex items-center space-x-4">
+<i :data-lucide="weather.icon" class="w-10 h-10 text-white bg-sky-400 p-2 rounded-full
+shadow-lg"></i>
+                         <div>
+                             <p class="text-3xl font-
+extrabold">{{ weather.temp }}°C</p>
+<p class="text-sm text-gray-700">
+體感 {{ weather.feelsLike }}°C</p>
+
+                          </div>
+                         <p class="text-sm ml-auto text-gray-
+600 font-semibold">{{ weather.condition }}</p> </div>
+</div>
+<!-- 行程列表 -->
+<div v-if="filteredItineraries.length === 0"
+class="p-6 text-center text-gray-500 bg-white rounded-lg">
+<i data-lucide="snowflakes" class="w-8 h-
+8 mx-auto mb-2 text-[var(--color-secondary)]"></i> <p>這天還沒有行程，點擊右下角 + 規劃吧!</p>
+</div>
+<!-- 行程卡片列表 --> <div v-else>
+filteredItineraries"
+<ItineraryCard
+    v-for="(item, index) in
+    :key="item.id"
+    :item="item"
+    :prev-item="index > 0 ?
+filteredItineraries[index - 1] : null"
+                         :prev-
+hotel="getPreviousHotel(item.fullDate)" @edit="editItem(item)"
+                         @move-up="moveItem(item, -1)"
+                         @move-down="moveItem(item, 1)"
+                      />
+</div>
+<!-- 新增行程浮動按鈕 -->
+                  <FloatingActionButton icon="plus"
+@click="$emit('add-item')" />
+</div> `,
+           data() {
+              return {
+
+                  weather: this.simulateWeather(),
+                  currentEditingItem: null,
+} },
+mounted() {
+// 檢查是否需要初始化數據 (Firebase 第一次載入時) if (this.appDb && this.userId &&
+this.itineraries.length === 0) { this.$root.checkAndSeedInitialData(this.init
+ialItineraries, 'hokkaido_itineraries'); }
+              this.$emit('set-current-date',
+this.allDates[0].fullDate);
+              if (window.lucide) {
+                  window.lucide.createIcons();
+} },
+           computed: {
+              filteredItineraries() {
+// 根據 fullDate 篩選行程，並根據 day 和 time 排序 const items = this.itineraries.filter(item
+=> item.fullDate === this.currentDate);
+                  return items.sort((a, b) =>
+a.time.localeCompare(b.time));
+              },
+formattedCurrentDate() {
+const dateObj = new Date(this.currentDate); return dateObj.toLocaleDateString('zh-TW',
+{ month: 'long', day: 'numeric' });
+              }
+}, methods: {
+              simulateWeather() {
+                  const conditions = [
+                      { icon: 'sun', temp: 0, feelsLike: -2,
+condition: '晴朗' },
+feelsLike: -9, condition: '下雪' },
+{ icon: 'cloud-snow', temp: -5,
+
+{ icon: 'cloud-rain', temp: 3, feelsLike: 0, condition: '多雲時雨' }
+];
+return conditions[Math.floor(Math.random() * conditions.length)];
+item.id);
+},
+selectDate(date) {
+    this.$emit('set-current-date', date);
+},
+editItem(item) {
+    this.$root.showItineraryModal(item);
+},
+// 模擬上下移動排序
+async moveItem(item, direction) {
+    const items = this.filteredItineraries;
+    const index = items.findIndex(i => i.id ===
+    const newIndex = index + direction;
+                  if (newIndex < 0 || newIndex >=
+items.length) return;
+item.time];
+    const target = items[newIndex];
+// 簡單的交換時間作為排序依據
+[item.time, target.time] = [target.time,
+// 更新 Firestore
+await this.$root.updateItinerary(item); await this.$root.updateItinerary(target);
+},
+getPreviousHotel(currentDate) {
+// 模擬查找前一晚住宿
+const hotels = this.$root.staticInfo.hotels;
+    const current = new Date(currentDate);
+    // 1/3-1/4 Hotel Enoe Hakodate
+
+05').getTime()) {
+// 1/5-1/9 札幌站南口 JR 酒店
+if (current.getTime() >= new Date('2024-01-
+    return hotels[1];
+} else if (current.getTime() >= new
+Date('2024-01-03').getTime()) {
+                      return hotels[0];
+}
+return null; // 第一天前沒有住宿 }
+}, watch: {
+              currentDate: {
+                  immediate: true,
+                  handler() {
+// 當日期改變時，模擬更新天氣 (避免每次都一樣) this.weather = this.simulateWeather(); // 滾動到當前選定的日期
+                      this.$nextTick(() => {
+                         const dateItem =
+document.querySelector(`.date-item:nth- child(${this.allDates.findIndex(d => d.fullDate === this.currentDate) + 1})`);
+                         if (dateItem) {
+                             dateItem.scrollIntoView({ behavio
+r: 'smooth', block: 'nearest', inline: 'center' }); }
+}); }
+} }
+};
+// 資訊主頁
+const InfoPage = {
+           props: ['infoData'],
+           data() {
+return {
+
+jpyAmount: 10000,
+twdResult: 0,
+exchangeRate: this.infoData.exchangeRate
+} },
+           template: `
+              <div>
+<h2 class="text-2xl font-bold mb-4 border-b pb-2 text-[var(--color-text)]">重要資訊</h2>
+<!-- 匯率換算 -->
+<div class="card p-4 mb-6 bg-[var(--color- safe)]/10 border-l-4 border-[var(--color-safe)]">
+<h3 class="font-bold text-lg mb-3 flex items-center"><i data-lucide="calculator" class="w-5 h-5 mr-
+2"></i> 匯率換算 (JPY → TWD)</h3>
+<p class="text-xs text-gray-500 mb-3">模
+擬匯率:1 JPY = {{ exchangeRate }} TWD</p>
+<div class="grid grid-cols-2 gap-3">
+                         <div>
+                             <label class="text-sm font-
+medium">日幣 (JPY)</label>
+<input v-model.number="jpyAmount" type="number" min="0" class="w-full p-2 border rounded-lg
+focus:border-[var(--color-safe)]">
+                         </div>
+                         <div>
+                             <label class="text-sm font-
+medium">台幣 (TWD)</label>
+readonly class="w-full p-2 border rounded-lg bg-gray-50 font-
+bold text-green-600">
+                         </div>
+                      </div>
+</div>
+<!-- 航班資訊 -->
+<div class="card p-4 mb-6">
+<input :value="calculatedTWD"
+
+<h3 class="font-bold text-lg mb-3 flex items-center"><i data-lucide="plane" class="w-5 h-5 mr-2 text-
+[var(--color-primary)]"></i> 航班資訊</h3> <div class="space-y-4">
+<!-- 去程 -->
+<div class="p-3 border-l-4 border- [var(--color-primary)] bg-gray-50 rounded-lg">
+                             <p class="text-xs font-semibold
+text-gray-500">去程: 1/03</p>
+                             <p class="text-lg font-
+bold">{{ infoData.flights.to.from }}
+({{ infoData.flights.to.depTime }}) → {{ infoData.flights.to.to }}
+({{ infoData.flights.to.arrTime }})</p>
+                             <p class="text-sm text-gray-700
+mt-1">
+{{ infoData.flights.to.airline }} ({{ infoData.flights.to.flightNo }}) | 飛行時間:
+{{ infoData.flights.to.duration }} | 行李: {{ infoData.flights.to.baggage }}
+</p>
+</div>
+<!-- 回程 -->
+                         <div class="p-3 border-l-4 border-
+gray-400 bg-gray-50 rounded-lg">
+                             <p class="text-xs font-semibold
+text-gray-500">回程: 1/10</p>
+                             <p class="text-lg font-
+bold">{{ infoData.flights.from.from }}
+({{ infoData.flights.from.depTime }}) → {{ infoData.flights.from.to }}
+({{ infoData.flights.from.arrTime }})</p>
+                             <p class="text-sm text-gray-700
+mt-1">
+{{ infoData.flights.from.airli ne }} ({{ infoData.flights.from.flightNo }}) | 飛行時間:
+{{ infoData.flights.from.duration }} | 行李: {{ infoData.flights.from.baggage }}
+
+</p> </div>
+                      </div>
+                  </div>
+<!-- 住宿資訊 -->
+<div class="card p-4 mb-6">
+<h3 class="font-bold text-lg mb-3 flex items-center"><i data-lucide="hotel" class="w-5 h-5 mr-2 text-
+purple-500"></i> 住宿資訊</h3>
+<div class="space-y-4">
+<div v-for="hotel in infoData.hotels" :key="hotel.name" class="p-3 border-l-4
+border-purple-500 bg-gray-50 rounded-lg">
+                             <p class="text-lg font-
+bold">{{ hotel.name }} ({{ hotel.dates }})</p>
+                             <p class="text-sm text-gray-700
+mt-1">地址: {{ hotel.address }}</p>
+<p class="text-sm text-gray-700">
+電話: {{ hotel.phone }}</p>
+target="_blank" class="text-sm text-blue-500 hover:underline
+flex items-center mt-2">
+                                 <i data-lucide="map-pin"
+class="w-4 h-4 mr-1"></i> 導航至此 </a>
+                         </div>
+                      </div>
+</div>
+<!-- 租車 & 緊急醫療 -->
+<div class="grid grid-cols-2 gap-4">
+                      <div class="card p-3 bg-yellow-50/50
+border-l-4 border-yellow-500">
+<h4 class="font-bold text-base flex items-center"><i data-lucide="car" class="w-4 h-4 mr-1"></i> 租
+車資訊</h4>
+<a :href="hotel.googleMap"
+<p class="text-sm text-gray-600 mt-
+
+1">{{ infoData.rentalCar }}</p>
+                      </div>
+                      <div class="card p-3 bg-red-50/50 border-
+l-4 border-red-500">
+items-center"><i data-lucide="alert-triangle" class="w-4 h-4
+<h4 class="font-bold text-base flex
+mr-1"></i> 緊急醫療</h4>
+infoData.emergency" :key="emergency.type" class="text-sm mt-
+1">
+                             <strong>{{ emergency.type }}:</st
+rong> <span class="text-red-600 font-
+mono">{{ emergency.number }}</span>
+                         </div>
+                      </div>
+                  </div>
+</div> `,
+           computed: {
+              calculatedTWD() {
+                  return (this.jpyAmount *
+this.exchangeRate).toFixed(2);
+} },
+           mounted() {
+              if (window.lucide) {
+                  window.lucide.createIcons();
+              }
+} };
+// 購物清單 Modal (包含圖片 Base64 處理) const ShoppingModal = {
+           props: ['show'],
+           template: `
+<div v-if="show" class="fixed inset-0 bg- black/50 z-50 flex items-center justify-center p-4">
+                  <div class="bg-white p-6 rounded-xl shadow-
+<div v-for="emergency in
+
+2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+<h3 class="text-xl font-bold mb-4 text-
+[var(--color-text)]">新增購物項目</h3>
+                      <div class="space-y-3">
+                         <input v-model="localItem.name"
+type="text" placeholder="商品名稱 (e.g., 白色戀人)" class="w-full p-3 border rounded-lg focus:border-[var(--color-primary)] font-bold">
+<!-- 圖片上傳 (Base64 模擬) --> <div>
+<label class="text-sm font- medium">商品圖片 (手機上傳)</label>
+<input type="file" @change="handleImageUpload" accept="image/*" class="w-full p-2
+border rounded-lg focus:border-[var(--color-primary)]"> <img v-
+if="localItem.imageUrl" :src="localItem.imageUrl" class="mt-2 w-20 h-20 object-cover rounded-lg border">
+mt-6">
+    </div>
+</div>
+<div class="flex justify-end space-x-3
+<button @click="$emit('close')" class="py-2 px-4 bg-gray-300 text-gray-700 rounded-lg
+hover:bg-gray-400 transition-colors">取消</button>
+<button @click="save" class="py-2 px-
+4 bg-[var(--color-primary)] text-white font-semibold rounded- lg hover:bg-opacity-90 transition-opacity">儲存</button>
+                      </div>
+                  </div>
+</div> `,
+           data() {
+              return {
+
+} },
+localItem: { name: '', imageUrl: '', bought:
+false }
+'', bought: false };
+                  }
+} },
+           methods: {
+              handleImageUpload(event) {
+                  const file = event.target.files[0];
+                  if (file) {
+                      const reader = new FileReader();
+                      reader.onload = (e) => {
+this.localItem.imageUrl = e.target.result; // 將圖片轉換為 Base64 字串
+                      };
+                      reader.readAsDataURL(file);
+} },
+              save() {
+                  if (this.localItem.name) {
+                      this.$emit('save', this.localItem);
+                  }
+} }
+};
+// 購物清單主頁
+const ShoppingPage = {
+components: { ShoppingModal },
+props: ['shoppingList', 'appDb', 'userId'], template: `
+<div>
+watch: {
+    show(newVal) {
+       if (newVal) {
+           this.localItem = { name: '', imageUrl:
+
+<h2 class="text-2xl font-bold mb-4 border-b pb-2 text-[var(--color-text)]">購物清單</h2>
+<div v-if="shoppingList.length === 0" class="p-6 text-center text-gray-500 bg-white rounded-lg">
+<i data-lucide="shopping-basket" class="w-8 h-8 mx-auto mb-2 text-[var(--color-primary)]"></i>
+</p>
+<p>清單是空的，快來添加想買的北海道伴手禮吧! </div>
+<div class="space-y-3">
+    <div v-for="item in
+shoppingList" :key="item.id" class="card p-3 flex items-center border-l-4" :class="item.bought ? 'border-green-500 opacity- 60' : 'border-[var(--color-primary)]'">
+                         <div class="flex-shrink-0 mr-3">
+                             <img v-
+if="item.imageUrl" :src="item.imageUrl" class="w-12 h-12 object-cover rounded-lg border" onerror="this.onerror=null;this.src='https://placehold.co/48x4 8/CCCCCC/FFF?text=No+Img'">
+<div v-else class="w-12 h-12 bg- gray-100 rounded-lg flex items-center justify-center text-
+gray-400"><i data-lucide="image" class="w-5 h-5"></i></div> </div>
+                         <div class="flex-1 min-w-0 mr-4">
+                             <p class="font-bold
+truncate" :class="item.bought ? 'line-through text-gray-500' : 'text-[var(--color-text)]'">{{ item.name }}</p>
+                         </div>
+                          <div class="flex space-x-2 flex-
+shrink-0">
+<button @click="$emit('toggle- bought', item)" class="p-2 rounded-full transition-
+colors" :class="item.bought ? 'bg-green-500 text-white' : 'bg-
+
+gray-200 text-gray-500 hover:bg-green-100'">
+<i :data-lucide="item.bought ?
+'check' : 'square'" class="w-5 h-5"></i>
+                             </button>
+<button @click="confirmDelete(item.id)" class="p-2 bg-red-100 text-
+red-500 rounded-full hover:bg-red-200">
+                                 <i data-lucide="trash-2"
+class="w-5 h-5"></i>
+                             </button>
+                         </div>
+                      </div>
+                  </div>
+<!-- 新增購物清單浮動按鈕 -->
+                  <FloatingActionButton icon="plus"
+@click="$emit('add-item')" />
+</div> `,
+mounted() {
+// 檢查是否需要初始化數據 (Firebase 第一次載入時) if (this.appDb && this.userId &&
+this.shoppingList.length === 0) { this.$root.checkAndSeedInitialData([{ name:
+'白色戀人', imageUrl: '', bought: false }, { name: '薯條三兄弟', imageUrl: '', bought: false }], 'hokkaido_shopping');
+              }
+              if (window.lucide) {
+                  window.lucide.createIcons();
+              }
+}, methods: {
+confirmDelete(id) { this.$root.confirmAction('確定要從購物清單中刪除
+此項目嗎?', () => { });
+}
+this.$emit('delete-item', id);
+
+} };
+// 花費新增 Modal
+const ExpenseModal = {
+           props: ['show'],
+           template: `
+<div v-if="show" class="fixed inset-0 bg- black/50 z-50 flex items-center justify-center p-4">
+<div class="bg-white p-6 rounded-xl shadow- 2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+<h3 class="text-xl font-bold mb-4 text- [var(--color-text)]">新增花費記錄</h3>
+                      <div class="space-y-3">
+                         <input v-model="localExpense.name"
+type="text" placeholder="名稱 (e.g., 札幌拉麵)" class="w-full p-3 border rounded-lg focus:border-[var(--color-primary)] font- bold">
+<select v- model="localExpense.category" class="w-full p-3 border
+rounded-lg">
+別</option>
+categories" :key="cat" :value="cat">{{ cat }}</option>
+<option disabled value="">請選擇類
+    <option v-for="cat in
+</select>
+                          <div class="grid grid-cols-2 gap-3">
+                             <input v-
+model.number="localExpense.amount" type="number" min="0" placeholder="金額 (日幣)" class="p-3 border rounded-lg">
+<select v- model="localExpense.payment" class="p-3 border rounded-lg">
+</option>
+<option value="現金">現金 <option value="信用卡">信用卡
+
+</option>
+    </select>
+</div>
+<input v-model="localExpense.date" type="date" placeholder="日期" class="w-full p-3 border
+rounded-lg">
+<textarea v-model="localExpense.note" placeholder="備註" class="w-full p-3 border rounded-lg h-
+20"></textarea>
+mt-6">
+</div>
+<div class="flex justify-end space-x-3
+<button @click="$emit('close')" class="py-2 px-4 bg-gray-300 text-gray-700 rounded-lg
+hover:bg-gray-400 transition-colors">取消</button>
+<button @click="save" class="py-2 px-
+4 bg-green-500 text-white font-semibold rounded-lg hover:bg- green-600 transition-colors">儲存花費</button>
+                      </div>
+                  </div>
+</div> `,
+           data() {
+              return {
+localExpense: {
+category: '飲食', name: '', date:
+formatDateKey(new Date()),
+amount: 0, payment: '現金', note: ''
+},
+categories: ['交通', '飲食', '住宿', '門票', '
+購物', '其他']
+}
+}, watch: {
+              show(newVal) {
+                  if (newVal) {
+
+this.localExpense = {
+category: '飲食', name: '', date:
+formatDateKey(new Date()),
+amount: 0, payment: '現金', note: ''
+}; }
+} },
+           methods: {
+              save() {
+                  if (this.localExpense.name &&
+this.localExpense.amount > 0) {
+                      this.$emit('save', this.localExpense);
+                  }
+} }
+};
+// 花費主頁
+const ExpensePage = {
+           props: ['expenses'],
+           template: `
+              <div>
+                  <h2 class="text-2xl font-bold mb-4 border-b
+pb-2 text-[var(--color-text)]">花費記錄</h2>
+<!-- 總花費 -->
+<div class="card p-4 mb-6 bg-green-500/10
+border-l-4 border-green-500">
+                      <p class="text-sm font-light text-[var(--
+color-text)]">總花費 (日圓)</p>
+<p class="text-4xl font-extrabold text-
+green-600">{{ totalAmount.toLocaleString('en-US') }} JPY</p> </div>
+<div v-if="expenses.length === 0" class="p-6 text-center text-gray-500 bg-white rounded-lg">
+                      <i data-lucide="wallet" class="w-8 h-8
+
+mx-auto mb-2 text-green-500"></i> <p>還沒有花費記錄，開始您的記帳吧!</p>
+</div>
+<!-- 花費列表 -->
+<div class="space-y-3">
+<div v-for="expense in sortedExpenses" :key="expense.id" class="card p-3 flex
+justify-between items-center border-l-
+4" :class="expense.payment === '現金' ? 'border-yellow-500' : 'border-blue-500'">
+                         <div>
+                             <p class="text-xs text-gray-
+500">{{ expense.date }} | {{ expense.category }}
+({{ expense.payment }})</p>
+                             <p class="text-lg font-
+bold">{{ expense.name }}</p>
+<p v-if="expense.note" class="text-sm italic text-gray-600">{{ expense.note }}</p>
+x-3">
+</div>
+<div class="flex items-center space-
+    <p class="text-xl font-extrabold
+text-green-600 flex-shrink-
+0">{{ expense.amount.toLocaleString('en-US') }}</p>
+<button @click="confirmDelete(expense.id)" class="p-2 bg-red-100 text-
+red-500 rounded-full hover:bg-red-200">
+                                 <i data-lucide="trash-2"
+class="w-4 h-4"></i>
+                             </button>
+                         </div>
+                      </div>
+                  </div>
+<!-- 新增花費浮動按鈕 --> <FloatingActionButton icon="currency-yen"
+@click="$emit('add-expense')" />
+
+</div> `,
+           computed: {
+              totalAmount() {
+return this.expenses.reduce((sum, expense) => sum + (expense.amount || 0), 0);
+              },
+              sortedExpenses() {
+// 按日期降序排序
+return [...this.expenses].sort((a, b) => new
+Date(b.date) - new Date(a.date));
+              }
+}, methods: {
+嗎?', () => {
+confirmDelete(id) { this.$root.confirmAction('確定要刪除這筆花費記錄
+       this.$emit('delete-expense', id);
+    });
+} },
+           mounted() {
+              if (window.lucide) {
+                  window.lucide.createIcons();
+              }
+} };
+// 浮動操作按鈕 (FAB)
+const FloatingActionButton = {
+           props: ['icon'],
+           template: `
+<button class="fab w-14 h-14 bg-[var(--color- accent)] text-white rounded-full shadow-xl flex items-center justify-center" @click="$emit('click')">
+                  <i :data-lucide="icon" class="w-6 h-6"></i>
+              </button>
+`,
+
+           mounted() {
+              if (window.lucide) {
+                  window.lucide.createIcons();
+              }
+} };
+       // --- Vue App Initialization ---
+       const App = {
+           components: {
+              FloatingActionButton, ConfirmModal,
+ItineraryPage, InfoPage, ShoppingPage, ExpensePage, ItineraryModal, ExpenseModal, ShoppingModal
+endDate);
+}, data() {
+const startDate = '2024-01-03';
+const endDate = '2024-01-10';
+const allDates = getDatesInRange(startDate,
+    return {
+       appId,
+       userId: '',
+       isAuthReady: false,
+       loading: true,
+       db: null,
+       auth: null,
+       staticInfo,
+       initialItineraries,
+       // App State
+       currentTab: 'itinerary',
+       currentDate: allDates[0].fullDate,
+       allDates: allDates,
+       tabs: [
+{ id: 'itinerary', name: '行程表', icon: { id: 'info', name: '資訊', icon:
+'map-pin' },
+'info' },
+
+'shopping-basket' },
+'currency-yen' }
+                  ],
+{ id: 'shopping', name: '購物清單', icon: { id: 'expense', name: '花費', icon:
+                  // Data State
+                  itineraries: [],
+                  expenses: [],
+                  shoppingList: [],
+                  // Modal State
+                  modals: {
+                      confirm: { show: false, message: '',
+resolve: null, reject: null },
+item: null },
+           itinerary: { show: false, isEdit: false,
+           expense: { show: false },
+           shopping: { show: false }
+       }
+} },
+methods: {
+// Modal 彈窗確認
+    confirmAction(message, onConfirm) {
+       this.modals.confirm.message = message;
+       this.modals.confirm.show = true;
+       this.modals.confirm.resolve = () => {
+           this.modals.confirm.show = false;
+           onConfirm();
+       };
+       this.modals.confirm.reject = () => {
+           this.modals.confirm.show = false;
+}; },
+    // Modal Toggles
+    showItineraryModal(item = null) {
+
+                  this.modals.itinerary.isEdit = !!item;
+                  this.modals.itinerary.item = item;
+                  this.modals.itinerary.show = true;
+              },
+              showExpenseModal() {
+                  this.modals.expense.show = true;
+              },
+              showShoppingModal() {
+                  this.modals.shopping.show = true;
+              },
+              closeModal(type) {
+                  this.modals[type].show = false;
+              },
+               // --- Firebase Data Collection Getters ---
+              getCollection(name) {
+                  if (!this.db || !this.userId) return null;
+                  return collection(this.db, 'artifacts',
+this.appId, 'users', this.userId, name);
+},
+               // --- Itinerary Handlers ---
+              async handleSaveItinerary(item) {
+                  this.closeModal('itinerary');
+                  const day = this.allDates.findIndex(d =>
+d.fullDate === item.fullDate) + 1;
+day });
+day });
+    if (item.id) {
+       // Edit/Update
+       await this.updateItinerary({ ...item,
+    } else {
+       // Add/New
+       await this.addItinerary({ ...item,
+} },
+async addItinerary(item) {
+    try {
+
+const colRef = this.getCollection('hokkaido_itineraries');
+                      if (!colRef) throw new Error("Firestore
+collection reference is null.");
+                      await addDoc(colRef, { ...item,
+createdAt: new Date().toISOString() });
+} catch (error) { console.error("儲存行程失敗:", error);
+} },
+              async updateItinerary(item) {
+                  try {
+const colRef = this.getCollection('hokkaido_itineraries');
+                      if (!colRef) throw new Error("Firestore
+collection reference is null.");
+item;
+{ merge: true });
+    const docRef = doc(colRef, item.id);
+    const { id, isFlight, ...dataToUpdate } =
+    await setDoc(docRef, dataToUpdate,
+} catch (error) { console.error("更新行程失敗:", error);
+} },
+              async deleteItinerary(id) {
+                  try {
+const colRef = this.getCollection('hokkaido_itineraries');
+                      if (!colRef) throw new Error("Firestore
+collection reference is null.");
+                      await deleteDoc(doc(colRef, id));
+                  } catch (error) {
+console.error("刪除行程失敗:", error); }
+              },
+               // --- Expense Handlers ---
+
+               async handleSaveExpense(expense) {
+                  this.closeModal('expense');
+                  try {
+const colRef = this.getCollection('hokkaido_expenses');
+                      if (!colRef) throw new Error("Firestore
+collection reference is null.");
+await addDoc(colRef, { ...expense, amount: Number(expense.amount) || 0, createdAt: new
+Date().toISOString() });
+                  } catch (error) {
+console.error("儲存花費失敗:", error); }
+              },
+              async deleteExpense(id) {
+                  try {
+                      const colRef =
+this.getCollection('hokkaido_expenses');
+if (!colRef) throw new Error("Firestore
+collection reference is null."); this.confirmAction('確定要刪除這筆花費記錄
+嗎?', async () => {
+                         await deleteDoc(doc(colRef, id));
+                      });
+} catch (error) { console.error("刪除花費失敗:", error);
+} },
+               // --- Shopping Handlers ---
+              async handleSaveShoppingItem(item) {
+                  this.closeModal('shopping');
+                  try {
+const colRef = this.getCollection('hokkaido_shopping');
+                      if (!colRef) throw new Error("Firestore
+collection reference is null.");
+                      await addDoc(colRef, { ...item,
+
+createdAt: new Date().toISOString() });
+                  } catch (error) {
+console.error("儲存購物項目失敗:", error); }
+              },
+              async toggleShoppingItem(item) {
+                  try {
+                      const colRef =
+this.getCollection('hokkaido_shopping');
+if (!colRef) throw new Error("Firestore
+collection reference is null.");
+                      await setDoc(doc(colRef, item.id),
+{ bought: !item.bought }, { merge: true });
+                  } catch (error) {
+console.error("更新購物狀態失敗:", error); }
+              },
+              async deleteShoppingItem(id) {
+                  try {
+                      const colRef =
+this.getCollection('hokkaido_shopping');
+if (!colRef) throw new Error("Firestore
+collection reference is null.");
+                      await deleteDoc(doc(colRef, id));
+} catch (error) { console.error("刪除購物項目失敗:", error);
+} },
+// 檢查並填充初始數據
+               async checkAndSeedInitialData(data,
+collectionName) {
+                  const colRef =
+this.getCollection(collectionName);
+                  if (!colRef) return;
+                  try {
+// 簡單檢查是否有數據，如果沒有就寫入 const isCollectionEmpty =
+
+(collectionName === 'hokkaido_itineraries' && this.itineraries.length === 0) ||
+(collectionName === 'hokkaido_shopping' && this.shoppingList.length === 0);
+if (isCollectionEmpty) { console.log(`[SEEDING] 初始化
+${collectionName} 數據...`);
+for (const item of data) {
+                             await addDoc(colRef, { ...item,
+createdAt: new Date().toISOString() });
+敗:`, e);
+} }
+} catch (e) {
+console.error(`初始化 ${collectionName} 失
+} },
+// 設置 Firestore 監聽器 setupListeners() {
+    if (!this.db || !this.userId) return;
+// 監聽行程
+onSnapshot(this.getCollection('hokkaido_itin eraries'), (snapshot) => {
+                      this.itineraries = snapshot.docs.map(doc
+=> ({ id: doc.id, ...doc.data() }));
+// 記憶體排序: fullDate, time this.itineraries.sort((a, b) => {
+if (a.fullDate !== b.fullDate) return a.fullDate.localeCompare(b.fullDate);
+error); });
+       return a.time.localeCompare(b.time);
+    });
+}, (error) => { console.error("行程監聽失敗:",
+// 監聽花費
+
+onSnapshot(this.getCollection('hokkaido_expe nses'), (snapshot) => {
+                      this.expenses = snapshot.docs.map(doc =>
+({ id: doc.id, ...doc.data() }));
+error); });
+}, (error) => { console.error("花費監聽失敗:",
+// 監聽購物清單
+onSnapshot(this.getCollection('hokkaido_shop ping'), (snapshot) => {
+this.shoppingList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+敗:", error); });
+}, (error) => { console.error("購物清單監聽失
+// 檢查並填充初始數據 this.checkAndSeedInitialData(this.initialIti
+neraries, 'hokkaido_itineraries');
+              }
+}, watch: {
+              isAuthReady(ready) {
+                  if (ready && this.userId) {
+                      this.setupListeners();
+                  }
+} },
+mounted() {
+// 1. 初始化 Firebase App if (!firebaseConfig) {
+console.error("Firebase 配置未定義。無法初始化
+                  this.loading = false;
+return; }
+               try {
+                  const app = initializeApp(firebaseConfig);
+App。");
+
+=> {
+this.userId);
+this.db = getFirestore(app);
+this.auth = getAuth(app);
+// 2. 處理認証
+onAuthStateChanged(this.auth, async (user)
+if (user) {
+this.userId = user.uid; this.isAuthReady = true; this.loading = false; console.log("Firebase 認証成功, UID:",
+} else { try {
+           if (initialAuthToken) {
+               await
+signInWithCustomToken(this.auth, initialAuthToken); } else {
+signInAnonymously(this.auth);
+                             }
+error);
+} catch (error) { console.error("Firebase 登錄失敗:",
+               this.loading = false;
+           }
+} });
+// 確保 Lucide 圖標渲染 if (window.lucide) {
+       window.lucide.createIcons();
+    }
+} catch (error) {
+console.error("初始化 Firebase 失敗:", error); this.loading = false;
+}
+await
+
+} };
+       Vue.createApp(App).mount('#app');
+   </script>
+</body>
+</html>
